@@ -1,0 +1,8 @@
+/.venv/
+/.worktrees/
+/.harness_state.db*
+__pycache__/
+*.tmp
+.shiba/log/
+.shiba/**/chat/
+.shiba/**/snapshots/
