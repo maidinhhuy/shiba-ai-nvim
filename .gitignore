@@ -6,3 +6,4 @@ __pycache__/
 .shiba/log/
 .shiba/**/chat/
 .shiba/**/snapshots/
+.worktrees/
