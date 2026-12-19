@@ -212,7 +212,8 @@ async def cleanup_worktree(repo_root: Path, wt_path: Path) -> None:
 
 
 async def check_scope_guard(wt_path: Path, allowed_patterns: list[str]) -> list[str]:
-    code, out, _ = await run_shell("git status --porcelain", wt_path)
+    # -uall: liệt kê từng file trong thư mục mới chưa theo dõi (nếu không git gộp thành "dir/" và guard báo nhầm)
+    code, out, _ = await run_shell("git status --porcelain -uall", wt_path)
     if code != 0 or not out:
         return []
     violations = []

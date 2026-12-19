@@ -8,7 +8,7 @@ max_retries: 3
 scope:
   allowed_write:
     - "docs/spikes/S-2.md"
-    - "tests/fixtures/html/"
+    - "tests/fixtures/html/*"
 verification:
   commands:
     - "test -s docs/spikes/S-2.md"
@@ -25,7 +25,7 @@ verification:
 
 ## File được phép sửa
 - `docs/spikes/S-2.md`
-- `tests/fixtures/html/`
+- `tests/fixtures/html/*`
 
 ## Mục tiêu
 Chọn cách lọc HTML cho `studio/sanitize.lua`. Không viết mã production; sản phẩm là báo cáo và fixture.

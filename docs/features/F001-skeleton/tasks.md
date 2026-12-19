@@ -13,7 +13,7 @@ PRD: [`prd.md`](./prd.md) · Design: [`design.md`](./design.md)
 | TASK-004 | `i18n` (vi, en) | 001 | `lua/shiba/i18n/init.lua`, `lua/shiba/i18n/vi.lua`, `lua/shiba/i18n/en.lua`, `tests/i18n_spec.lua` | A5 |
 | TASK-005 | `config`, `keymaps`, `setup`, `plugin/shiba.lua` | 001, 004 | `lua/shiba/init.lua`, `lua/shiba/config.lua`, `lua/shiba/keymaps.lua`, `lua/shiba/notify.lua`, `plugin/shiba.lua`, `tests/config_spec.lua` | A4 |
 | TASK-006 | `:checkhealth shiba` | 002, 005 | `lua/shiba/health.lua`, `tests/health_spec.lua` | A6 |
-| TASK-007 | Spike S-2 parser HTML | 001 | `docs/spikes/S-2.md`, `tests/fixtures/html/` | A7 |
+| TASK-007 | Spike S-2 parser HTML | 001 | `docs/spikes/S-2.md`, `tests/fixtures/html/*` | A7 |
 
 Song song được sau 001: 002, 003, 004, 007 (không trùng `allowed_write`). 005 sau 004; 006 sau 002 và 005.
 
