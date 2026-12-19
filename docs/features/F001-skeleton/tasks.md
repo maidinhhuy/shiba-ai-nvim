@@ -18,7 +18,15 @@ PRD: [`prd.md`](./prd.md) · Design: [`design.md`](./design.md)
 
 Song song được sau 001: 002, 003, 004, 007 (không trùng `allowed_write`). 005 sau 004; 006 sau 002 và 005.
 
-## Nghiệm thu
+## Nghiệm thu (2026-12-19)
 | AC | Kết quả | Bằng chứng |
 |---|---|---|
-| A1–A7 | | |
+| A1 | Đạt | `make test` 56 pass / 0 fail, không mạng; test chứng minh runner thoát khác 0 khi đỏ |
+| A2 | Đạt | `tests/proc_spec.lua`: timeout 124, kill, đệm dòng, backend giả, lỗi spawn |
+| A3 | Đạt | `tests/store_spec.lua`: ghi nguyên tử, sai schema/JSON hỏng bị từ chối |
+| A4 | Đạt | `config_spec` + kiểm tay: 8 phím toàn cục đều `<leader>S…`, không phím đơn |
+| A5 | Đạt | `i18n_spec` + `i18n_keys_spec` (TASK-008) chặn khoá thô và khoá thiếu |
+| A6 | Đạt sau TASK-008 | `:checkhealth shiba` không còn khoá thô; `mockup-studio` chưa trong PATH báo đúng là ERROR |
+| A7 | Đạt | `docs/spikes/S-2.md`: chọn bộ phân tích Lua tối thiểu, 9 fixture + 18 ca đối kháng |
+
+Bài học: (1) scope guard của harness phải dùng `git status -uall` (đã sửa, commit 693d7ae); (2) khoá i18n do task này dùng nhưng task khác sở hữu file → thêm test quét khoá (TASK-008).
