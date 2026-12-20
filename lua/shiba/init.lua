@@ -7,6 +7,7 @@ local function register_actions()
   keymaps.register_action("chat", function() M.chat() end)
   keymaps.register_action("close", function() M.close() end)
   keymaps.register_action("rerun", function() M.rerun() end)
+  keymaps.register_action("diff", function() M.diff() end)
 end
 
 -- setup(opts) -> cfg | nil, err. Không ném lỗi thô; lỗi kiểu trả {code,key,detail}.
@@ -43,10 +44,12 @@ function M.close() require("shiba.chat.session").close() end
 
 function M.rerun() require("shiba.chat.session").rerun() end
 
+function M.diff() require("shiba.chat.session").open_last_proposal() end
+
 -- Lệnh :Shiba <tên>
 function M.command(args)
   local name = args and args[1]
-  local fn = ({ chat = M.chat, close = M.close, rerun = M.rerun })[name or "chat"]
+  local fn = ({ chat = M.chat, close = M.close, rerun = M.rerun, diff = M.diff })[name or "chat"]
   if not fn then
     require("shiba.notify").notify("error.unknown", vim.log.levels.WARN)
     return
