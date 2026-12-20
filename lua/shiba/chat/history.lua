@@ -57,7 +57,9 @@ function M.load(root, feature)
     local name = vim.fs.basename(path)
     local data = fsio.read(path)
     local turn = data and parse(name, data) or nil
-    if turn then
+    if name:match("^%d%d%d%d+%-review%.json$") then
+      -- tệp trạng thái duyệt, không phải lượt: bỏ qua im lặng
+    elseif turn then
       turns[#turns + 1] = turn
     else
       warnings[#warnings + 1] = { key = "chat.restore.skipped", detail = name }
@@ -68,6 +70,42 @@ function M.load(root, feature)
     return a.role == "user" and b.role ~= "user" -- cùng seq: user trước ai
   end)
   return turns, warnings
+end
+
+local REVIEW_VALUES = { applied = true, rejected = true }
+
+local function review_path(root, feature, seq)
+  return string.format("%s/%04d-review.json", chat_dir(root, feature), seq)
+end
+
+function M.save_review(root, feature, seq, map)
+  if type(root) ~= "string" or root == "" then return bad("chat.bad_root", root) end
+  if not valid_feature(feature) then return bad("chat.bad_feature", feature) end
+  if not is_int(seq) or seq < 0 or type(map) ~= "table" then
+    return bad("chat.bad_turn", vim.inspect(seq))
+  end
+  local clean, any = {}, false
+  for k, v in pairs(map) do
+    if type(k) == "string" and REVIEW_VALUES[v] then
+      clean[k] = v
+      any = true
+    end
+  end
+  local json = any and vim.json.encode(clean) or "{}"
+  return fsio.write_atomic(review_path(root, feature, seq), json)
+end
+
+function M.load_review(root, feature, seq)
+  local out = {}
+  if type(root) ~= "string" or not valid_feature(feature) or not is_int(seq) then return out end
+  local data = fsio.read(review_path(root, feature, seq))
+  if not data then return out end
+  local ok, t = pcall(vim.json.decode, data)
+  if not ok or type(t) ~= "table" then return out end
+  for k, v in pairs(t) do
+    if type(k) == "string" and REVIEW_VALUES[v] then out[k] = v end
+  end
+  return out
 end
 
 function M.next_seq(turns)
