@@ -74,6 +74,8 @@ local function proposal_text(sum, plan)
 end
 
 local function add_proposal_line(s, p, plan)
+  s.proposals = s.proposals or {}
+  s.proposals[p.seq] = p
   buffers.append_item(s.view, { kind = "proposal", seq = p.seq, blocks = p.blocks, summary = p.summary },
     proposal_text(p.summary, plan))
 end
@@ -296,6 +298,7 @@ function M.rerun()
     if not (turn.role == "ai" and turn.seq == user.seq) then kept[#kept + 1] = turn end
   end
   local old = s.turns
+  if s.proposals then s.proposals[user.seq] = nil end
   s.turns = kept
   if not start(s, user.text, hist, user.seq, nil) then s.turns = old end
 end
@@ -314,6 +317,18 @@ end
 
 function M.current()
   return cur
+end
+
+-- Số dòng đề xuất còn hunk chờ duyệt trong phiên hiện tại (0 khi chưa mở).
+function M.pending_proposals()
+  local s = cur
+  if not s or not s.proposals then return 0 end
+  local n = 0
+  for _, p in pairs(s.proposals) do
+    local ok, plan = pcall(build_plan, s, p)
+    if ok and plan and #apply.pending(plan) > 0 then n = n + 1 end
+  end
+  return n
 end
 
 return M
