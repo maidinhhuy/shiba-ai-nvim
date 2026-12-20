@@ -116,7 +116,10 @@ describe("chat.session", function()
       eq(1, #items)
       notes = {}
       s.view.handlers.on_item(items[1].item)
-      truthy(noted(t("chat.proposal.no_diff")))
+      eq(2, #vim.api.nvim_list_tabpages())
+      truthy(vim.api.nvim_buf_get_name(0):find("shiba://diff/", 1, true))
+      truthy(not noted(t("chat.proposal.no_diff")))
+      vim.cmd("tabclose")
     end)
   end)
 

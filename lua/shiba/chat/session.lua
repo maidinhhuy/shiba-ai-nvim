@@ -2,7 +2,9 @@
 -- Một phiên hiện hành duy nhất; mọi tiến trình đi qua providers.run_turn -> proc.run.
 local buffers = require("shiba.chat.buffers")
 local history = require("shiba.chat.history")
+local apply = require("shiba.proposal.apply")
 local config = require("shiba.config")
+local diffview = require("shiba.ui.diffview")
 local context = require("shiba.providers.context")
 local fsio = require("shiba.store.fsio")
 local i18n = require("shiba.i18n")
@@ -56,7 +58,68 @@ local function make_read_file(s)
   end
 end
 
-local function proposal_line(s, res_text, seq)
+-- Nội dung dòng đề xuất theo trạng thái duyệt của plan (nil plan => chưa duyệt gì).
+local function proposal_text(sum, plan)
+  if plan then
+    local c = apply.counts(plan)
+    local waiting = #apply.pending(plan)
+    local reviewed = c.applied + c.rejected
+    if waiting == 0 and reviewed > 0 then
+      return t("chat.proposal.reviewed", c.applied, c.rejected)
+    elseif waiting > 0 and reviewed > 0 then
+      return t("chat.proposal.partial", waiting)
+    end
+  end
+  return t("chat.proposal.pending", sum.files, sum.added, sum.removed)
+end
+
+local function add_proposal_line(s, p, plan)
+  buffers.append_item(s.view, { kind = "proposal", seq = p.seq, blocks = p.blocks, summary = p.summary },
+    proposal_text(p.summary, plan))
+end
+
+-- Dựng plan và phục hồi trạng thái duyệt đã lưu.
+local function build_plan(s, p)
+  local plan, err = apply.plan(s.root, p.blocks)
+  if not plan then return nil, err end
+  apply.restore_states(plan, history.load_review(shiba_dir(s), s.feature, p.seq))
+  return plan
+end
+
+local function open_diff(s, p)
+  local plan, err = build_plan(s, p)
+  if not plan then
+    if err and err.key then
+      notify.error(err)
+    else
+      notify.notify("chat.proposal.no_diff", vim.log.levels.WARN)
+    end
+    return
+  end
+  for _, b in ipairs(p.blocks) do
+    if b.kind == "mockup-op" then
+      notify.notify("diff.note.mockup_op", vim.log.levels.INFO)
+      break
+    end
+  end
+  local function persist()
+    local ok, serr = history.save_review(shiba_dir(s), s.feature, p.seq, apply.export_states(plan))
+    if not ok then notify.error(serr) end
+  end
+  s.diffview = diffview.open(plan, {
+    accept = function(fi, hi) return apply.accept(plan, fi, hi) end,
+    reject = function(fi, hi) return apply.reject(plan, fi, hi) end,
+    on_change = function()
+      persist()
+      if cur == s then add_proposal_line(s, p, plan) end
+    end,
+    on_close = function()
+      persist()
+    end,
+  })
+end
+
+local function proposal_line(s, res_text, seq, restoring)
   local parsed, perr = parser.parse(res_text)
   if not parsed then
     buffers.append_item(s.view, nil, t("chat.proposal.rejected", t(perr.key, perr.detail)))
@@ -69,8 +132,11 @@ local function proposal_line(s, res_text, seq)
     buffers.append_item(s.view, nil, t("chat.proposal.rejected", t(verr.key, verr.detail)))
     return
   end
-  buffers.append_item(s.view, { kind = "proposal", seq = seq, blocks = parsed.blocks, summary = sum },
-    t("chat.proposal.pending", sum.files, sum.added, sum.removed))
+  local p = { seq = seq, blocks = parsed.blocks, summary = sum }
+  s.last_proposal = p
+  local plan
+  if restoring then plan = build_plan(s, p) end
+  add_proposal_line(s, p, plan)
 end
 
 -- Kết thúc một lượt (chỉ một lần cho mỗi run).
@@ -141,6 +207,7 @@ local function render_turn(s, turn)
   if turn.role == "ai" then
     local label = status_label(s, turn.status, "")
     if label then buffers.append_item(s.view, nil, label) end
+    if turn.status == "ok" then proposal_line(s, turn.text or "", turn.seq, true) end
   end
 end
 
@@ -160,9 +227,7 @@ function M.open(opts)
     on_stop = function() M.stop() end,
     on_rerun = function() M.rerun() end,
     on_item = function(item)
-      if item and item.kind == "proposal" then
-        notify.notify("chat.proposal.no_diff", vim.log.levels.WARN)
-      end
+      if item and item.kind == "proposal" then open_diff(s, item) end
     end,
   })
   local turns, warnings = history.load(shiba_dir(s), s.feature)
@@ -187,6 +252,15 @@ function M.send(text)
   for _, turn in ipairs(s.turns) do hist[#hist + 1] = { role = turn.role, text = turn.text } end
   local user_turn = { seq = seq, role = "user", text = text, status = "ok", ts = os.time() }
   if start(s, text, hist, seq, user_turn) then buffers.clear_input(s.view) end
+end
+
+function M.open_last_proposal()
+  local s = cur
+  if not s or not s.last_proposal then
+    notify.notify("chat.diff.none", vim.log.levels.INFO)
+    return
+  end
+  open_diff(s, s.last_proposal)
 end
 
 function M.stop()
