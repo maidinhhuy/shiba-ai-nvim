@@ -16,6 +16,7 @@ M.defaults = {
     reopen = "u",
     rerun = "r",
     close = "q",
+    chat = "c",
   },
 }
 

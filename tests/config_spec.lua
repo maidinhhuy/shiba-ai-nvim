@@ -44,7 +44,7 @@ describe("config.defaults", function()
     eq(120000, d.timeout_ms)
     eq(false, d.ascii)
     eq({ new = "n", workspace = "w", mockup = "m", files = "f",
-         approve = "a", reopen = "u", rerun = "r", close = "q" }, d.keys)
+         approve = "a", reopen = "u", rerun = "r", close = "q", chat = "c" }, d.keys)
   end)
 end)
 
@@ -93,9 +93,10 @@ describe("shiba.setup", function()
       truthy(vim.startswith(lhsraw, term("<leader>S")), "phím ngoài tiền tố: " .. vim.inspect(km.lhs))
       eq("n", km.mode)
     end
-    eq(8, n)
+    eq(9, n)
     truthy(added[term("<leader>Sn")])
     truthy(added[term("<leader>Sq")])
+    truthy(added[term("<leader>Sc")])
   end)
 
   it("không có phím đơn toàn cục", function()
@@ -122,7 +123,7 @@ describe("shiba.setup", function()
       n = n + 1
       truthy(vim.startswith(lhsraw, term("<leader>X")), lhsraw)
     end
-    eq(8, n)
+    eq(9, n)
   end)
 
   it("gọi lại setup thay phím cũ", function()
