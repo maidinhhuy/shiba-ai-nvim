@@ -59,3 +59,34 @@ Quy tắc an toàn:
 - File đã đổi kể từ lúc lập kế hoạch (hash khác) hoặc buffer đang sửa dở thì hunk bị bỏ (`stale`), không ghi.
 - Không ghi đè: file mới mà đã tồn tại thì bị bỏ.
 - Hoàn tác: dùng `u` trong buffer đã mở lại, hoặc `git` (`git diff`, `git checkout -- <file>`).
+
+## Feature và Cổng duyệt
+
+Mỗi Feature đi qua 6 Bước theo thứ tự; mỗi Bước phải được bạn duyệt rồi mới sang Bước sau.
+
+| Phím | Lệnh | Việc |
+| --- | --- | --- |
+| `<leader>Sn` | `:Shiba new` | Tạo Feature mới (hỏi tên), mở Chat cho Feature đó |
+| `<leader>Sw` | `:Shiba ws` | Mở Workspace: Feature hiện hành và 6 Bước (`a` duyệt, `u` mở lại, `c` chat, `n` mới, `s` đổi, `q` đóng) |
+| `<leader>Sa` | `:Shiba approve` | Duyệt Bước hiện tại (có xác nhận `[y/N]`) |
+| `<leader>Su` | `:Shiba reopen` | Mở lại một Bước đã duyệt |
+| — | `:Shiba feature` | Đổi Feature hiện hành |
+
+Sáu Bước: `mockup` (giao diện mẫu) → `prd` (yêu cầu, cần `prd.md`) → `design` (cần `design.md`) → `tasks` (cần `tasks.md`) → `harness` (chạy task, bạn tự xác nhận) → `acceptance` (nghiệm thu, bạn tự xác nhận).
+
+Quy tắc:
+- Không duyệt cóc: chỉ duyệt được Bước hiện tại, và Bước có tài liệu phải có tệp đó trong `docs/features/<mã>-<slug>/`.
+- Mở lại một Bước → các Bước sau đã duyệt/đang làm chuyển sang `lệch` (cần duyệt lại). Nếu tệp của Bước đã duyệt đổi so với lúc duyệt (có vân tay), Bước đó và các Bước sau cũng thành `lệch`.
+- Trả lời khác `y` ở prompt xác nhận thì không có gì thay đổi.
+
+Gắn vào statusline (hiện dạng `F001 · prd · chờ duyệt`), ví dụ lualine:
+
+```lua
+require("lualine").setup({
+  sections = {
+    lualine_x = { function() return require("shiba").statusline() end },
+  },
+})
+```
+
+Trạng thái lưu ở `.shiba/<mã Feature>/state.json`. Plugin tự tạo `.shiba/.gitignore` (bỏ qua `chat/`, `snapshots/`, `log/`, `current`) nên `state.json` có thể commit cùng repo.
