@@ -6,6 +6,8 @@ local LINKS = {
   ShibaItem = "Underlined",
   ShibaErr = "DiagnosticError",
   ShibaDim = "Comment",
+  ShibaDiffAdd = "DiffAdd",
+  ShibaDiffDel = "DiffDelete",
 }
 
 function M.setup()
