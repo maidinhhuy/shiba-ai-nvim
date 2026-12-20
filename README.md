@@ -33,4 +33,29 @@ Phím (tiền tố mặc định `<leader>S`):
 Lưu ý:
 - `claude` (Claude Code CLI) phải được cài và đã đăng nhập.
 - Mỗi lượt chat gọi `claude` thật nên **tốn token thật**.
-- Chat chưa áp được đề xuất: chỉ hiện dòng Đề xuất, chưa sửa file.
+- Chat tự nó không sửa file: chỉ hiện dòng Đề xuất. File chỉ bị ghi khi bạn chấp nhận hunk trong Diff (xem "Duyệt đề xuất").
+
+## Duyệt đề xuất
+
+> ⚠️ **Đây là lúc plugin ghi file thật vào repo của bạn.** Chỉ khi bạn chấp nhận một hunk trong Diff thì file mới bị sửa.
+
+Cách mở:
+- Đặt con trỏ trên dòng `[chờ duyệt]` trong log Chat rồi nhấn `<CR>`.
+- Hoặc chạy `:Shiba diff` để mở đề xuất gần nhất (chưa có thì chỉ báo thông báo).
+
+Phím trong Diff:
+
+| Phím | Việc |
+| --- | --- |
+| `]h` / `[h` | Nhảy tới hunk sau / trước |
+| `a` | Chấp nhận hunk dưới con trỏ (ghi file ngay) |
+| `r` | Từ chối hunk dưới con trỏ |
+| `A` | Chấp nhận mọi hunk đang chờ (hỏi `[y/N]`, chỉ `y`/`Y` là đồng ý) |
+| `q` | Đóng Diff |
+
+Quy tắc an toàn:
+- Áp ngay từng hunk: chấp nhận hunk nào là ghi hunk đó vào đĩa.
+- Hunk khớp theo **nội dung** (không theo số dòng); không khớp hoặc khớp mơ hồ thì không áp.
+- File đã đổi kể từ lúc lập kế hoạch (hash khác) hoặc buffer đang sửa dở thì hunk bị bỏ (`stale`), không ghi.
+- Không ghi đè: file mới mà đã tồn tại thì bị bỏ.
+- Hoàn tác: dùng `u` trong buffer đã mở lại, hoặc `git` (`git diff`, `git checkout -- <file>`).
