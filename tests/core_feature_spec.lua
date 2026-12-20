@@ -1,0 +1,202 @@
+local F = require("shiba.core.feature")
+local state = require("shiba.store.state")
+
+local function fresh() return F.init(state.new("")) end
+
+local function approve_ok(st, step, extra)
+  local before = vim.deepcopy(st)
+  local o = vim.tbl_extend("force", { fingerprint = "fp-" .. step, now = 100, has_deliverable = true }, extra or {})
+  local st2, e = F.approve(st, step, o)
+  eq(before, st, "approve phải bất biến")
+  assert(st2, vim.inspect(e))
+  return st2
+end
+
+local function all_approved()
+  local st = fresh()
+  for _, s in ipairs(F.STEPS) do st = approve_ok(st, s) end
+  return st
+end
+
+local function status(st, s) return st.steps[s].status end
+
+describe("core.feature", function()
+  it("STEPS", function()
+    eq({ "mockup", "prd", "design", "tasks", "harness", "acceptance" }, F.STEPS)
+  end)
+
+  it("init", function()
+    local base = state.new("")
+    local copy = vim.deepcopy(base)
+    local st = F.init(base)
+    eq(copy, base)
+    eq("working", status(st, "mockup"))
+    for i = 2, 6 do eq("pending", status(st, F.STEPS[i])) end
+  end)
+
+  it("current_step / is_closed", function()
+    local st = fresh()
+    eq("mockup", F.current_step(st))
+    st = approve_ok(st, "mockup")
+    eq("prd", F.current_step(st))
+    eq(false, F.is_closed(st))
+    local all = all_approved()
+    eq(nil, F.current_step(all))
+    eq(true, F.is_closed(all))
+  end)
+
+  it("deliverable", function()
+    eq(nil, F.deliverable("mockup"))
+    eq("prd.md", F.deliverable("prd"))
+    eq("design.md", F.deliverable("design"))
+    eq("tasks.md", F.deliverable("tasks"))
+    eq(nil, F.deliverable("harness"))
+    eq(nil, F.deliverable("acceptance"))
+  end)
+
+  it("display_status", function()
+    local st = approve_ok(fresh(), "mockup")
+    local copy = vim.deepcopy(st)
+    eq("working", F.display_status(st, "prd", false))
+    eq("awaiting_approval", F.display_status(st, "prd", true))
+    eq("pending", F.display_status(st, "design", true))
+    eq("approved", F.display_status(st, "mockup", true))
+    eq(copy, st)
+    local odd = vim.deepcopy(st)
+    odd.steps.design.status = "working"
+    eq("working", F.display_status(odd, "design", true))
+  end)
+
+  it("approve thành công", function()
+    local st = approve_ok(fresh(), "mockup", { fingerprint = "abc", now = 42 })
+    eq("approved", status(st, "mockup"))
+    eq("abc", st.steps.mockup.fingerprint)
+    eq(42, st.steps.mockup.approved_at)
+    eq("working", status(st, "prd"))
+    eq("pending", status(st, "design"))
+  end)
+
+  it("approve lỗi", function()
+    local st = fresh()
+    local copy = vim.deepcopy(st)
+    local r, e = F.approve(st, "prd", { now = 1, has_deliverable = true })
+    eq(nil, r)
+    eq("gate.err.not_current", e.key)
+    _, e = F.approve(st, "zzz", { now = 1 })
+    eq("gate.err.unknown_step", e.key)
+    eq(copy, st)
+    st = approve_ok(st, "mockup")
+    _, e = F.approve(st, "prd", { now = 1, has_deliverable = false })
+    eq("gate.err.no_deliverable", e.key)
+    _, e = F.approve(st, "prd", { now = 1 })
+    eq("gate.err.no_deliverable", e.key)
+    _, e = F.approve(all_approved(), "prd", { now = 1, has_deliverable = true })
+    eq("gate.err.closed", e.key)
+  end)
+
+  it("không cần tệp cho mockup/harness/acceptance", function()
+    local st = F.approve(fresh(), "mockup", { now = 1 })
+    for _, s in ipairs({ "prd", "design", "tasks" }) do st = approve_ok(st, s) end
+    st = F.approve(st, "harness", { now = 1 })
+    st = F.approve(st, "acceptance", { now = 1 })
+    eq(true, F.is_closed(st))
+  end)
+
+  it("reopen: prd đã duyệt, design working, tasks pending", function()
+    local st = approve_ok(approve_ok(fresh(), "mockup"), "prd")
+    local copy = vim.deepcopy(st)
+    local st2 = F.reopen(st, "prd", {})
+    eq(copy, st)
+    eq("working", status(st2, "prd"))
+    eq(nil, st2.steps.prd.fingerprint)
+    eq(nil, st2.steps.prd.approved_at)
+    eq("stale", status(st2, "design"))
+    eq("reopened", st2.steps.design.stale_reason)
+    eq("pending", status(st2, "tasks"))
+  end)
+
+  it("reopen mockup khi 4 Bước đầu đã duyệt", function()
+    local st = fresh()
+    for _, s in ipairs({ "mockup", "prd", "design", "tasks" }) do st = approve_ok(st, s) end
+    local st2 = F.reopen(st, "mockup", {})
+    eq("working", status(st2, "mockup"))
+    for _, s in ipairs({ "prd", "design", "tasks", "harness" }) do
+      eq("stale", status(st2, s))
+      eq("reopened", st2.steps[s].stale_reason)
+    end
+    eq("pending", status(st2, "acceptance"))
+  end)
+
+  it("reopen lỗi và giữ lý do drift", function()
+    local st = approve_ok(fresh(), "mockup")
+    local _, e = F.reopen(st, "prd", {})
+    eq("gate.err.not_approved", e.key)
+    _, e = F.reopen(st, "zzz", {})
+    eq("gate.err.unknown_step", e.key)
+    local s2 = approve_ok(st, "prd")
+    s2.steps.design.status = "stale"
+    s2.steps.design.stale_reason = "drift"
+    local r = F.reopen(s2, "prd", {})
+    eq("drift", r.steps.design.stale_reason)
+  end)
+
+  it("luồng đầy đủ", function()
+    local st = all_approved()
+    eq(true, F.is_closed(st))
+    st = F.reopen(st, "design", {})
+    eq("design", F.current_step(st))
+    st = approve_ok(st, "design")
+    eq("stale", status(st, "tasks"))
+    eq("tasks", F.current_step(st))
+    local _, e = F.approve(st, "harness", { now = 1 })
+    eq("gate.err.not_current", e.key)
+    st = approve_ok(st, "tasks")
+    eq("approved", status(st, "tasks"))
+    eq(nil, st.steps.tasks.stale_reason)
+  end)
+
+  it("duyệt lại stale không đụng Bước sau đang stale", function()
+    local st = F.reopen(all_approved(), "prd", {})
+    st = approve_ok(st, "prd")
+    eq("stale", status(st, "design"))
+    eq("reopened", st.steps.design.stale_reason)
+  end)
+
+  it("check_drift", function()
+    local st = fresh()
+    for _, s in ipairs({ "mockup", "prd", "design", "tasks" }) do st = approve_ok(st, s) end
+    local copy = vim.deepcopy(st)
+    local same, ch = F.check_drift(st, { prd = "fp-prd", design = "fp-design" })
+    eq({}, ch)
+    eq(st, same)
+    local st2, changed = F.check_drift(st, { prd = "other" })
+    eq(copy, st)
+    eq({ "prd", "design", "tasks" }, changed)
+    for _, s in ipairs(changed) do
+      eq("stale", status(st2, s))
+      eq("drift", st2.steps[s].stale_reason)
+    end
+    eq("approved", status(st2, "mockup"))
+  end)
+
+  it("check_drift bỏ qua thiếu fingerprint / fps nil", function()
+    local st = approve_ok(approve_ok(fresh(), "mockup"), "prd")
+    st.steps.prd.fingerprint = nil
+    local r, ch = F.check_drift(st, { prd = "x" })
+    eq({}, ch)
+    eq(st, r)
+    st = approve_ok(approve_ok(fresh(), "mockup"), "prd")
+    r, ch = F.check_drift(st, {})
+    eq({}, ch)
+    eq(st, r)
+  end)
+
+  it("stale_after", function()
+    local st = approve_ok(approve_ok(fresh(), "mockup"), "prd")
+    local copy = vim.deepcopy(st)
+    eq({ "design" }, F.stale_after(st, "prd"))
+    eq({ "prd", "design" }, F.stale_after(st, "mockup"))
+    eq({}, F.stale_after(st, "design"))
+    eq(copy, st)
+  end)
+end)
