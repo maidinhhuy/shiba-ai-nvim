@@ -23,6 +23,11 @@ function M.validate(st)
     return schema_err("unsupported schema_version: " .. vim.inspect(st.schema_version))
   end
   if type(st.project_id) ~= "string" then return schema_err("project_id must be a string") end
+  if st.title ~= nil and type(st.title) ~= "string" then return schema_err("title must be a string") end
+  if st.slug ~= nil and type(st.slug) ~= "string" then return schema_err("slug must be a string") end
+  if st.created_at ~= nil and type(st.created_at) ~= "number" then
+    return schema_err("created_at must be a number")
+  end
   if not is_map(st.steps) then return schema_err("steps must be an object") end
   for name, step in pairs(st.steps) do
     if type(name) ~= "string" or type(step) ~= "table" then
@@ -33,6 +38,12 @@ function M.validate(st)
     end
     if step.fingerprint ~= nil and type(step.fingerprint) ~= "string" then
       return schema_err("steps." .. name .. ".fingerprint must be a string")
+    end
+    if step.approved_at ~= nil and type(step.approved_at) ~= "number" then
+      return schema_err("steps." .. name .. ".approved_at must be a number")
+    end
+    if step.stale_reason ~= nil and step.stale_reason ~= "reopened" and step.stale_reason ~= "drift" then
+      return schema_err("steps." .. name .. ".stale_reason invalid")
     end
   end
   if not is_map(st.waived) then return schema_err("waived must be an object") end
